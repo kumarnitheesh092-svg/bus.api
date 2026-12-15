@@ -1,0 +1,39 @@
+services:
+  db:
+    image: mysql:8.0
+    container_name: bus-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root_pw
+      MYSQL_DATABASE: bus
+      MYSQL_USER: bus
+      MYSQL_PASSWORD: bus_pw
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -uroot -proot_pw --silent']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  api:
+    build: .
+    image: bus-api:latest
+    container_name: bus-api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: mysql+pymysql://bus:bus_pw@db:3306/bus
+    ports:
+      - '8000:8000'
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  db_data:
